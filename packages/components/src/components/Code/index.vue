@@ -33,8 +33,9 @@
   import 'prismjs/components/prism-json'
 	import 'prismjs/components/prism-go'
 	import 'prismjs/components/prism-bash'
+  import 'prismjs/components/prism-csharp'
 
-  type Language = 'js' | 'ts' | 'html' | 'json' | 'css' | 'go' | 'bash' | 'shell' | 'text' | 'gdscript'
+  type Language = 'js' | 'ts' | 'html' | 'json' | 'css' | 'go' | 'bash' | 'shell' | 'text' | 'gdscript' | 'csharp'
 
   const {
     title,
@@ -72,7 +73,8 @@
       bash: 'Bash',
       shell: 'Shell',
       text: 'Text',
-      gdscript: 'GDScript'
+      gdscript: 'GDScript',
+      csharp: 'C#'
     }
     return langMap[language] || language.toUpperCase()
   })
