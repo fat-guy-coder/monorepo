@@ -481,7 +481,14 @@ func take_damage(amount):
 
 ## Blitz 项目关联规范（Godot 学习文档专属）
 
-> **每个学习文档必须与 `apps/game/blitz/` 项目代码双向关联。**
+> ⚠️ **Blitz 已于 2026-11-25 拆到独立仓库** `fat-guy-coder/blitz`
+> （本地 `C:\Users\Administrator\Desktop\Blitz`）。`apps/learning` 里仍有多篇旧文档的
+> `EditorLink` 指向 `apps/game/blitz/...`，这些路径已失效。
+> 新写 / 修改文档时：代码示例照旧从 Blitz 精简，但**不要再写 `apps/game/blitz/...` 的 EditorLink**；
+> 需要跳转就用普通链接指向 GitHub blob URL
+> （`https://github.com/fat-guy-coder/blitz/blob/master/...`）。下方示例保留作历史参考。
+
+> **每个学习文档尽量与 Blitz 项目代码双向关联。**
 
 ### 文档 → 代码 (在 .vue 中)
 

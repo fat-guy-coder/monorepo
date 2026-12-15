@@ -52,10 +52,10 @@
 
       <section id="sec-blitz" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100 border-l-4 border-l-blue-400">
         <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center text-sm">🕹️</span>实战：Blitz 项目中的 enum 与 const</h2>
-        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的敌人脚本用 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">enum Type</code> 定义三种 AI 行为；主场景用 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">const</code> 定义关卡尺寸——改一个数字整关布局跟着变。打开 enemy.gd / main.gd 对照看：</p>
+        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的敌人脚本用 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">enum Type</code> 定义三种 AI 行为；<code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">loot_table.gd</code> 直接拿 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">BlitzEnemy.Type.PATROL</code> 当字典键——钥匙本身就是可读的枚举名，不是 0/1/2 这种魔法数字。打开 enemy.gd / loot_table.gd 对照看：</p>
         <div class="mb-4"><Code language="gdscript" :code="blitzEnumsCode" title="Blitz 中的 enum 与 const（精简）" /></div>
         <aside class="bg-purple-50 border-l-4 border-purple-400 rounded-r-xl p-4 mt-4">
-          <p class="text-sm text-purple-800"><strong>🔗 实战经验：</strong>main.gd 里 <code class="bg-purple-100 px-1 rounded text-xs font-mono">_create_enemy(pos, 0)</code> 直接传 0/1/2 这种<strong>魔法数字</strong>其实是个反例——注释虽然解释了 0=PATROL，但如果改为直接传 <code class="bg-purple-100 px-1 rounded text-xs font-mono">enemy.Type.PATROL</code> 会更安全（类型检查 + 可读性）。这就是 enum 的价值。</p>
+          <p class="text-sm text-purple-800"><strong>🔗 实战经验：</strong>用枚举当字典键还有一层好处：<strong>改枚举名时，表里的键会被同样的重构一起改</strong>；如果键是字符串 <code class="bg-purple-100 px-1 rounded text-xs font-mono">"patrol"</code>，拼错不会报错，只会在运行时静默查不到。</p>
         </aside>
       </section>
 
@@ -170,13 +170,27 @@ func _physics_process(delta: float) -> void:
         Type.CHASER:
             _process_chase(delta)
 
-# === main.gd — const 定义关卡尺寸常量 ===
-const LEVEL_WIDTH: float = 3200.0
-const LEVEL_HEIGHT: float = 720.0
-const GROUND_Y: float = 670.0
-# 整个关卡构建都引用这些常量，改一处全变
-var platforms: Array[Dictionary] = [
-    { pos = Vector2(350, 510), size = Vector2(170, 16) },
-    { pos = Vector2(620, 420), size = Vector2(150, 16) },
-]`
+# === loot_table.gd — 用 enum 值当字典键 ===
+const TABLE: Dictionary = {
+    BlitzEnemy.Type.PATROL: [
+        { id = &"ore",  chance = 0.35 },
+        { id = &"herb", chance = 0.30 },
+    ],
+    BlitzEnemy.Type.CHASER: [
+        { id = &"herb", chance = 0.35 },
+        { id = &"pill", chance = 0.30 },
+    ],
+}
+
+# 常量代替散落的字符串：拼错会直接报错（`&"scrol"` 不会）
+const ELITE_BONUS: StringName = &"scroll"
+
+# 读表：键不存在时退回空数组，调用方不用判空
+var entries: Array = TABLE.get(BlitzEnemy.Type.STATIONARY, [])
+for e: Dictionary in entries:
+    print(e.id, e.chance)
+
+# === room_catalog.gd — 常量定义「门的宽度」这类规则 ===
+const EXIT_HALF_ALONG: float = 1.5   # 门口缺口半宽（格）
+# 墙上的缺口和 RoomExit 触发区都读它 —— 改一处，两处一起变`
 </script>

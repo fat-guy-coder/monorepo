@@ -7,7 +7,7 @@
           <p class="text-sm text-slate-500 mt-1">2D 音效播放 — 背景音乐、音效、UI 声音</p>
         </div>
         <div class="flex items-center gap-3">
-          <EditorLink file-path="apps/game/blitz/scripts/player.gd" label="📝 player.gd" :is-admin="userStore.isAdmin" />
+          <EditorLink file-path="apps/game/blitz/scripts/sfx.gd" label="📝 sfx.gd" :is-admin="userStore.isAdmin" />
           <span class="text-xs text-slate-400 bg-slate-100 px-3 py-1 rounded-full">阶段 2-11</span>
         </div>
       </div>
@@ -79,10 +79,13 @@
       </section>
 
       <section id="sec-6" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
-        <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center text-sm">🕹️</span>实战：给 Blitz 加音效</h2>
-        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 目前<strong>还没有音频</strong>。下面用 <code class="bg-slate-100 text-blue-700 px-1.5 py-0.5 rounded text-xs font-mono">apps/game/blitz/scripts/player.gd</code> 的真实触发点演示：在 player.tscn 里加一个 AudioStreamPlayer 子节点（命名 SFX），然后在跳跃/冲刺/受击三处调用 play()。</p>
-        <div class="mb-4"><Code language="gdscript" :code="blitzAudioCode" title="player.gd — 加音效" /></div>
-        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4"><p class="text-sm text-emerald-800"><strong>✅ 最佳实践：</strong>音效用 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">pitch_scale = randf_range(0.9, 1.1)</code> 随机化音高；BGM 用循环（音频导入时勾选 Loop）。先让游戏「能玩」，再花半天把声音配齐——声音对游戏质感的提升非常显著。</p></aside>
+        <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center text-sm">🕹️</span>实战：Blitz 的音效池</h2>
+        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 从 <strong>v1.5</strong> 开始有声音：<code class="bg-slate-100 text-blue-700 px-1.5 py-0.5 rounded text-xs font-mono">scripts/sfx.gd</code> 在运行时用代码合成 10 个 <code class="bg-slate-100 text-blue-700 px-1.5 py-0.5 rounded text-xs font-mono">AudioStreamWAV</code>（不引入任何音频文件，headless 自检和换机都不用管 <code class="bg-slate-100 text-blue-700 px-1.5 py-0.5 rounded text-xs font-mono">.import</code>），并用 <strong>6 路 voice 池</strong>播放——连击、多目标命中时不会互相切断。</p>
+        <div class="mb-4"><Code language="gdscript" :code="blitzSfxPoolCode" title="sfx.gd — 声音池 + 合成 WAV" /></div>
+        <p class="text-slate-600 mb-3 leading-relaxed">调用处只认 id，不关心 stream 从哪来；音量 / 音高按场景传参（死亡音随机 ±6% 音高，避免同一只怪死两次一模一样）：</p>
+        <div class="mb-4"><Code language="gdscript" :code="blitzSfxCallCode" title="main.gd — 调用点" /></div>
+        <aside class="bg-amber-50 border-l-4 border-amber-400 rounded-r-xl p-4 mb-4"><p class="text-sm text-amber-800"><strong>⚠️ 暂停时也要出声：</strong>轮盘的「开 / 悬停 / 拒绝」都发生在 <code class="bg-amber-100 px-1 rounded text-xs font-mono">get_tree().paused = true</code> 期间。默认节点在暂停时 <code class="bg-amber-100 px-1 rounded text-xs font-mono">_process</code> 不跑、<code class="bg-amber-100 px-1 rounded text-xs font-mono">play()</code> 也不生效，所以音效节点必须 <code class="bg-amber-100 px-1 rounded text-xs font-mono">process_mode = PROCESS_MODE_ALWAYS</code>。</p></aside>
+        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4"><p class="text-sm text-emerald-800"><strong>✅ 最佳实践：</strong>音效用 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">pitch_scale = randf_range(0.94, 1.06)</code> 随机化音高；<strong>一个播放器不能同时放两个音</strong>，高频音效必须用池子。合成 WAV 只是「先让每个动作有声音」的过渡方案——音色定稿后换成美术给的 wav，只改 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">_build()</code> 一处。</p></aside>
       </section>
 
       <section id="sec-7" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
@@ -93,7 +96,9 @@
           <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>去机械感：每次播放随机 <code class="bg-slate-100 px-1 rounded text-blue-700 text-xs">pitch_scale</code> ±10%</span></li>
           <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>音量单位是 <strong>dB</strong>（对数），不是线性百分比</span></li>
           <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>分 SFX / Music 总线，方便单独静音；BGM 放常驻节点</span></li>
-          <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>大量音效用<strong>播放器池</strong>复用，别一个对象一个播放器</span></li>
+          <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>大量音效用<strong>播放器池</strong>复用，别一个对象一个播放器（Blitz：6 路 voice，满了轮转抢最老的）</span></li>
+          <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>暂停时也要响的音效（UI / 轮盘）设 <code class="bg-slate-100 px-1 rounded text-blue-700 text-xs">process_mode = PROCESS_MODE_ALWAYS</code></span></li>
+          <li class="flex items-start gap-2"><span class="text-blue-500 mt-1">▸</span><span>没有音频素材时可以用 <code class="bg-slate-100 px-1 rounded text-blue-700 text-xs">AudioStreamWAV</code> + <code class="bg-slate-100 px-1 rounded text-blue-700 text-xs">encode_s16</code> 现场合成波形，先让动作有声音</span></li>
         </ul>
       </section>
     </main>
@@ -177,32 +182,63 @@ func mute_all() -> void:
     var master: int = AudioServer.get_bus_index("Master")
     AudioServer.set_bus_mute(master, true)`
 
-const blitzAudioCode = `# Blitz player.gd —— 在真实触发点加音效
-# 前提: 在 player.tscn 里加一个 AudioStreamPlayer 子节点(命名 SFX),
-#       并把 jump/dash/hit 音效挂成 @export 资源
+const blitzSfxPoolCode = `# Blitz sfx.gd —— 6 路 voice 池, 合成 WAV 挂到 stream
+const RATE: int = 22050
+const VOICES: int = 6            # 同时最多 6 个声音
 
-@onready var sfx: AudioStreamPlayer = $SFX
+var _streams: Dictionary = {}     # id -> AudioStreamWAV
+var _voices: Array[AudioStreamPlayer] = []
+var _cursor: int = 0
 
-func _perform_jump() -> void:
-    velocity.y = jump_velocity
-    # 跳跃音效: 随机音高,避免机械重复
-    sfx.pitch_scale = randf_range(0.9, 1.1)
-    sfx.play()
+func _ready() -> void:
+    # 暂停中也要出声 (轮盘音效发生在 get_tree().paused = true 期间)
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    for i: int in range(VOICES):
+        var p: AudioStreamPlayer = AudioStreamPlayer.new()
+        add_child(p)
+        _voices.append(p)
+    _build()
 
-func _start_dash() -> void:
-    state = State.DASHING
-    _dash_timer = dash_duration
-    _dash_cooldown_timer = dash_cooldown
-    invincible_timer = dash_duration + 0.05
-    # 冲刺音效: sfx.stream = dash_sound; sfx.play()
-    var d: float = 1.0 if facing_right else -1.0
-    velocity = Vector2(d * dash_speed, 0.0)
-
-func take_damage(amount: int = 1) -> void:
-    if invincible_timer > 0.0 or state == State.DEAD:
+func play(id: StringName, volume_db: float = -6.0, pitch: float = 1.0) -> void:
+    if not _streams.has(id):
         return
-    # 受击音效: sfx.stream = hit_sound; sfx.play()
-    health -= amount
-    if health <= 0:
-        _die()`
+    var p: AudioStreamPlayer = null
+    for v: AudioStreamPlayer in _voices:
+        if not v.playing:        # 找空闲的一路
+            p = v
+            break
+    if p == null:                # 全忙 -> 轮流抢最老的
+        p = _voices[_cursor % _voices.size()]
+        _cursor += 1
+    p.stream = _streams[id]
+    p.volume_db = volume_db
+    p.pitch_scale = pitch
+    p.play()
+
+# 把 -1.0~1.0 的浮点波形打包成 16-bit 单声道 WAV
+func _wav(buf: PackedFloat32Array) -> AudioStreamWAV:
+    var bytes: PackedByteArray = PackedByteArray()
+    bytes.resize(buf.size() * 2)
+    for i: int in range(buf.size()):
+        bytes.encode_s16(i * 2, clampi(int(buf[i] * 32767.0), -32768, 32767))
+    var w: AudioStreamWAV = AudioStreamWAV.new()
+    w.format = AudioStreamWAV.FORMAT_16_BITS
+    w.mix_rate = RATE
+    w.stereo = false
+    w.data = bytes
+    return w`
+
+const blitzSfxCallCode = `# main.gd —— 调用点只认 id; 音量/音高按场景传
+func _on_player_parried() -> void:
+    sfx.play(&"parry", -5.0)
+    HitStop.hit(get_tree(), 0.10, 0.05)    # 格挡那一拍也停一下
+
+func _on_enemy_died(enemy: Node) -> void:
+    sfx.play(&"death", -4.0, randf_range(0.94, 1.06))
+    HitStop.hit(get_tree(), 0.045, 0.12)
+
+func _on_wheel_chosen(mode: int, id: StringName) -> void:
+    var ok: bool = _cast_from_wheel(mode, id)
+    if ok:
+        sfx.play(&"cast", -7.0)            # 轮盘暂停中也能响`
 </script>

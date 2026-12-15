@@ -107,9 +107,17 @@
 
       <section id="sec-5" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
         <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2"><span class="w-8 h-8 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center text-sm">🕹️</span>实战：Blitz HUD——代码里摆 UI</h2>
-        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的 HUD（生命值 / 分数 / 冲刺冷却条）全部用代码创建。核心是 <strong>CanvasLayer + Control</strong>：CanvasLayer 让 UI 永远渲染在最上层（不随相机移动），Control 的 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">position/size</code> 直接给出绝对坐标。因为 HUD 不需要缩放适配，直接用像素坐标最简单。</p>
+        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的 HUD（100 血条 / 精力条 / 行囊 / 快捷栏 / 技能与阵法冷却条）全部用代码创建。核心是 <strong>CanvasLayer + Control</strong>：CanvasLayer 让 UI 永远渲染在最上层（不随相机移动），Control 的 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">position/size</code> 直接给出绝对坐标。因为 HUD 不需要缩放适配，直接用像素坐标最简单。</p>
         <div class="mb-4"><Code language="gdscript" :code="blitzCode" title="main.gd — _create_ui() (精简)" /></div>
         <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4"><p class="text-sm text-emerald-800"><strong>✅ 什么时候用锚点，什么时候直接写像素？</strong>HUD 想铺满全屏或跟随窗口缩放→用锚点；固定大小的小元素（分数、血条、冷却条）→直接 position/size 更直观。Blitz 是固定 1280×720，所以两种都行。</p></aside>
+        <h3 class="text-base font-semibold text-slate-700 mb-3 mt-5">v1.4 补充：100 血条与模态轮盘</h3>
+        <p class="text-slate-600 mb-3 leading-relaxed">同一套 Control 知识在 v1.4 又用了两次：<strong>血条</strong>是一块固定位置的 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">Control</code>，在 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">_draw()</code> 里画底槽 / 填充 / 刻度 / 残影；<strong>轮盘</strong>则是一个铺满全屏的 CanvasLayer，里面放一个 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">560×560</code> 的居中 Control（四个锚点全 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">0.5</code> + <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">offset = ±280</code>）。</p>
+        <div class="mb-4"><Code language="gdscript" :code="wheelModalCode" title="wheel_panel.gd — 模态面板的 Control 写法（精简）" /></div>
+        <aside class="bg-blue-50 border-l-4 border-blue-400 rounded-r-xl p-4 mb-4"><p class="text-sm text-blue-800"><strong>💡 三条硬约定：</strong>① 面板的 CanvasLayer 用 <code class="bg-blue-100 px-1 rounded text-xs font-mono">PROCESS_MODE_ALWAYS</code> —— 暂停类面板（宝箱/储物袋）还要继续收键；不暂停的轮盘留着它是「不依赖场景树状态」的保险；② 居中面板别「先 set_size 再 PRESET_CENTER」，直接写 <code class="bg-blue-100 px-1 rounded text-xs font-mono">anchor_* = 0.5</code> + <code class="bg-blue-100 px-1 rounded text-xs font-mono">offset_* = ±size/2</code>，否则会变成 0×0（子节点溢出可见、底板消失）；③ <code class="bg-blue-100 px-1 rounded text-xs font-mono">get_tree().paused = true</code> 只冻结时间，<strong>不会</strong>取消敌人已经举起的招 —— <strong>会暂停的</strong>面板打开时还要把进行中的敌人动作收回（见 <code class="bg-blue-100 px-1 rounded text-xs font-mono">enemy.cancel_attack_for_pause()</code>），不然关面板那一帧半刀就落下来。<br/><strong>v1.6 的设计反转：</strong>Blitz 的轮盘改成<strong>不暂停</strong>（用户要「这点难度给玩家博弈」），因此也<strong>不收回</strong>敌人的招 —— 暂停 / 收招是一套的，不暂停却收招等于白送免伤。鼠标如何命中扇区见 <Link route="godot-5-3-mouse-touch" text="5-3 鼠标与触屏" animation="none" size="small" class="p-0! text-blue-700! underline! font-normal! bg-transparent! border-none! inline!" />，扇区怎么画见 <Link route="godot-2-3-node2d-basics" text="2-3 轮盘扇区" animation="none" size="small" class="p-0! text-blue-700! underline! font-normal! bg-transparent! border-none! inline!" />。</p></aside>
+        <h3 class="text-base font-semibold text-slate-700 mb-3 mt-5">v1.10 补充：舆图——同一套配方，换一种内容</h3>
+        <p class="text-slate-600 mb-3 leading-relaxed">按 <strong>M</strong> 打开的舆图（<code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">map_panel.gd</code>）没有发明新布局：还是 CanvasLayer + 全屏压暗 + 居中 Panel 三件套。区别只在<strong>面板里装什么</strong>——它没有格子控件，而是一个铺满面板的 Control，在 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">_draw()</code> 里按 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">map_pos</code> 画卡片和连线。这也是「UI 的布局归 Control，内容归 CanvasItem」的典型分工。</p>
+        <div class="mb-4"><Code language="gdscript" :code="mapPanelCode" title="map_panel.gd — 舆图面板骨架（精简）" /></div>
+        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4"><p class="text-sm text-emerald-800"><strong>✅ 三个可直接复用的结论：</strong>① 面板尺寸变了，配方不变——只改 <code class="bg-slate-100 text-emerald-700 px-1 rounded text-xs font-mono">PANEL_SIZE</code> 和四个 offset；② 内容层铺满面板后，<code class="bg-slate-100 text-emerald-700 px-1 rounded text-xs font-mono">_draw()</code> 的坐标原点就是面板左上角，不用再减标题高度；③ 面板打开时暂停、关闭时解暂停，和宝箱 / 储物袋一致——「看信息」不该被怪打断。</p></aside>
       </section>
 
       <section id="sec-6" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
@@ -117,6 +125,7 @@
         <aside class="bg-amber-50 border-l-4 border-amber-400 rounded-r-xl p-4 mb-4"><p class="text-sm text-amber-800"><strong>⚠️ 改了 position/size 但没生效：</strong>节点在 <strong>Container</strong> 里，布局被容器接管。解决：用 <code class="bg-amber-100 px-1 rounded text-xs font-mono">custom_minimum_size</code> 保底，或调 size_flags，别在容器内硬设 size。</p></aside>
         <aside class="bg-amber-50 border-l-4 border-amber-400 rounded-r-xl p-4 mb-4"><p class="text-sm text-amber-800"><strong>⚠️ 锚点拉成非全等后，position 属性变灰：</strong>编辑器里锚点一旦变成"拉伸模式"（如 Full Rect），position/size 就不可写，必须改 offset 四边。新手最常犯：想做一个贴底部的条，却去设 position.y。</p></aside>
         <aside class="bg-amber-50 border-l-4 border-amber-400 rounded-r-xl p-4 mb-4"><p class="text-sm text-amber-800"><strong>⚠️ 子节点溢出父容器没有裁剪：</strong>Control 默认 <code class="bg-amber-100 px-1 rounded text-xs font-mono">clip_contents = false</code>，子元素画到外面照样显示。想遮罩就手动开 clip_contents（等价于 CSS overflow: hidden）。</p></aside>
+        <aside class="bg-amber-50 border-l-4 border-amber-400 rounded-r-xl p-4"><p class="text-sm text-amber-800"><strong>⚠️ size 与 set_anchors_and_offsets_preset(PRESET_CENTER) 混用会把面板重置成 0×0：</strong>子节点仍会溢出显示（同上一条 clip_contents），所以文字、格子都在，唯独面板底板和描边不画——Blitz 储物袋 v1.3 踩过。居中面板要显式写 <code class="bg-amber-100 px-1 rounded text-xs font-mono">anchor_* = 0.5</code> + <code class="bg-amber-100 px-1 rounded text-xs font-mono">offset_* = ±size/2</code>，别先设 size 再套预设。详见 <Link route="godot-3-3-container-nodes" text="3-3 储物袋实战" animation="none" size="small" class="p-0! text-amber-900! underline! font-normal! bg-transparent! border-none! inline!" />。</p></aside>
       </section>
 
       <section id="sec-7" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
@@ -128,7 +137,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { Code, EditorLink, Nav } from 'components'; import { RouterLink } from 'vue-router'
+import { Code, EditorLink, Link, Nav } from 'components'; import { RouterLink } from 'vue-router'
 import { useUserStore } from '@/stores/userProfle'
 const userStore = useUserStore()
 const navList = [{id:"sec-overview",name:"📐 继承结构"},{id:"sec-1",name:"Control基类"},{id:"sec-2",name:"锚点"},{id:"sec-3",name:"边距/偏移"},{id:"sec-4",name:"SizeFlags"},{id:"sec-5",name:"🕹️ Blitz实战"},{id:"sec-6",name:"⚠️ 常见错误"},{id:"sec-7",name:"📋 小结"}]
@@ -170,31 +179,119 @@ func setup() -> void:
 
     # 最小尺寸——防止被容器压缩到看不见
     hp_bar.custom_minimum_size = Vector2(80, 6)`
-const blitzCode = `# main.gd — Blitz HUD 绝对定位 (Control position/size)
-func _create_ui() -> void:
-    # CanvasLayer: UI 永远在最上层渲染, 不随相机移动
-    var ui: CanvasLayer = CanvasLayer.new()
-    ui.layer = 100
-    add_child(ui)
+const blitzCode = `# hud.gd — v1.4 HUD 结构 (CanvasLayer 里全是 Control)
+extends CanvasLayer
+class_name Hud
 
-    # 生命值方块: HBoxContainer 自动横排 (Control 是基类)
-    _health_container = HBoxContainer.new()
-    _health_container.position = Vector2(24, 20)   # 左上角
-    ui.add_child(_health_container)
+func _ready() -> void:
+    layer = 100
+    process_mode = Node.PROCESS_MODE_ALWAYS
 
-    # 分数: Label 直接定位在右上角
-    _score_label = Label.new()
-    _score_label.position = Vector2(1180, 20)
-    _score_label.size = Vector2(80, 30)
-    _score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    _score_label.add_theme_font_size_override("font_size", 22)
-    _score_label.add_theme_color_override("font_color", Color(1, 0.9, 0.3))
-    _score_label.text = "⭐ 0"
-    ui.add_child(_score_label)
+    # 左上: 100 血条 (固定位置 + 固定尺寸, 直接白盒坐标)
+    _health_bar = HealthBar.new()
+    _health_bar.position = Vector2(16, 12)
+    _health_bar.size = Vector2(200, 18)
+    add_child(_health_bar)
 
-    # 冲刺冷却条: ColorRect 用 size.x 当进度条
-    _dash_cooldown_bar = ColorRect.new()
-    _dash_cooldown_bar.position = Vector2(24, 54)
-    _dash_cooldown_bar.size = Vector2(100, 6)
-    ui.add_child(_dash_cooldown_bar)`
+    # 右下: 两条冷却条, 用「右下锚点 + 负 offset」往左上推
+    _formation_bar = SkillBar.new()
+    _formation_bar.setup("阵法冷却 · Z 呼出轮盘", SkillBook.FORMATION_ORDER.size())
+    _formation_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    _formation_bar.position = Vector2(
+        -_formation_bar.width() - 16.0,
+        -_formation_bar.height() - 76.0)
+    add_child(_formation_bar)`
+const wheelModalCode = `# wheel_panel.gd — 模态轮盘: CanvasLayer + 居中的 560x560 Control
+extends CanvasLayer
+class_name WheelPanel
+
+const VIEW_SIZE: float = 560.0
+
+func _ready() -> void:
+    layer = 118
+    process_mode = Node.PROCESS_MODE_ALWAYS   # 暂停中仍要收键
+    visible = false
+    _build()
+
+func _build() -> void:
+    var root: Control = Control.new()
+    root.set_anchors_preset(Control.PRESET_FULL_RECT)
+    add_child(root)
+
+    var dim: ColorRect = ColorRect.new()      # 背后压暗, 告诉玩家「现在是模态」
+    dim.color = Color(0.0, 0.0, 0.0, 0.55)
+    dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+    dim.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 只装饰, 不吃事件
+    root.add_child(dim)
+
+    var view: Control = Control.new()
+    view.set_anchors_preset(Control.PRESET_CENTER)   # 四个锚点 = 0.5
+    view.offset_left = -VIEW_SIZE * 0.5              # 只写 offset, 别先设 size
+    view.offset_top = -VIEW_SIZE * 0.5
+    view.offset_right = VIEW_SIZE * 0.5
+    view.offset_bottom = VIEW_SIZE * 0.5
+    root.add_child(view)
+
+func open(entries: Array) -> void:
+    visible = true
+    # v1.6: 轮盘**不**暂停场景树 —— 开轮期间敌人照常出招 (玩家要的博弈)。
+    # 会暂停的是宝箱 / 储物袋这类「读列表」面板, 它们才写 paused = true。`
+const mapPanelCode = `# map_panel.gd — 舆图 (v1.10): 同一套「CanvasLayer + 居中 Panel」配方
+extends CanvasLayer
+class_name MapPanel
+
+const PANEL_SIZE: Vector2 = Vector2(940.0, 600.0)
+
+func _ready() -> void:
+    layer = 118
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    visible = false
+    _build()
+
+func _build() -> void:
+    var root: Control = Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    add_child(root)
+
+    var dim: ColorRect = ColorRect.new()
+    dim.color = Color(0.0, 0.0, 0.0, 0.66)
+    dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.add_child(dim)
+
+    # ⚠️ 居中面板: 四个锚点显式写 0.5, 再写对称 offset (不要只 PRESET_CENTER)
+    var panel: Panel = Panel.new()
+    panel.anchor_left = 0.5
+    panel.anchor_top = 0.5
+    panel.anchor_right = 0.5
+    panel.anchor_bottom = 0.5
+    panel.offset_left = -PANEL_SIZE.x * 0.5
+    panel.offset_top = -PANEL_SIZE.y * 0.5
+    panel.offset_right = PANEL_SIZE.x * 0.5
+    panel.offset_bottom = PANEL_SIZE.y * 0.5
+    root.add_child(panel)
+
+    # 内容层铺满面板; 卡片 / 连线 / 文字全部在 _draw() 里画
+    var canvas: MapCanvas = MapCanvas.new()
+    canvas.panel = self
+    canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    panel.add_child(canvas)
+
+# 内部类: 只负责把 _draw() 转发给面板
+class MapCanvas extends Control:
+    var panel: MapPanel = null
+    func _draw() -> void:
+        if panel != null:
+            panel.draw_map(self)
+
+func open(ids: Array[StringName], current_id: StringName) -> void:
+    _discovered = ids.duplicate()
+    _current_id = current_id
+    visible = true
+    _refresh()
+    get_tree().paused = true            # 读地图时冻结世界
+
+func close() -> void:
+    visible = false
+    get_tree().paused = false`
 </script>

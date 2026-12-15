@@ -62,6 +62,17 @@
         <p class="text-slate-600 mb-3 leading-relaxed">Blitz (<code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">apps/game/blitz/</code>) 大量使用 <strong>Godot 内置信号</strong>——这是实战中最常见的信号使用方式。打开 attack_hitbox.gd / player.gd 对照看：</p>
         <div class="mb-4"><Code language="gdscript" :code="blitzSignalsCode" title="Blitz 中的 4 种信号模式" /></div>
         <aside class="bg-purple-50 border-l-4 border-purple-400 rounded-r-xl p-4 mt-4"><p class="text-sm text-purple-800"><strong>🔗 对比自定义 signal vs 内置信号：</strong>自定义 signal 适合"系统间通信"（如 health_changed → UI 更新）。内置信号（body_entered / area_entered / timeout / pressed）适合"引擎与脚本通信"——这占了游戏代码的 80%。<strong>学会读 Godot 文档里每个节点类型的 Signals 列表，比背 API 更重要。</strong></p></aside>
+        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4 mt-4">
+          <p class="text-sm text-emerald-800"><strong>✅ v1.9 实战补充：信号能「转一手」，但粒度要分清楚。</strong>
+          伤害数字这条链是：<code class="bg-emerald-100 px-1 rounded text-xs font-mono">AttackHitbox.damaged(at, amount, crit)</code>
+          → <code class="bg-emerald-100 px-1 rounded text-xs font-mono">Player._on_hitbox_damaged</code>
+          → <code class="bg-emerald-100 px-1 rounded text-xs font-mono">Player.damage_dealt</code> → main 飘字。
+          中间转发这一层让 main 只认识玩家，不需要知道「判定框和飞剑是两种节点」。<br/>
+          更关键的是 <strong>两个信号的粒度不同</strong>：<code class="bg-emerald-100 px-1 rounded text-xs font-mono">hit_landed</code>
+          一次挥砍只发一次（相机震屏），<code class="bg-emerald-100 px-1 rounded text-xs font-mono">damaged</code>
+          每个被打中的目标各发一次（伤害数字）。合成一个的话，一刀扫三个敌人要么震三次屏，要么只飘一个数字 ——
+          <strong>信号按「谁需要知道几次」来拆，不按「事情发生了一次」来拆。</strong></p>
+        </aside>
       </section>
 
       <section id="sec-8" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">

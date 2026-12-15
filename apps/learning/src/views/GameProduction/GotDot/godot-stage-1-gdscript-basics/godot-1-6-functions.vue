@@ -36,6 +36,24 @@
         <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的命中判定、敌人受击、特效延迟销毁全靠函数 + Callable 回调组织：</p>
         <div class="mb-4"><Code language="gdscript" :code="blitzFunctionsCode" title="attack_hitbox.gd / enemy.gd / fx（精简）" /></div>
         <aside class="bg-purple-50 border-l-4 border-purple-400 rounded-r-xl p-4"><p class="text-sm text-purple-800"><strong>🔗 前端类比：</strong><code class="bg-purple-100 px-1 rounded text-xs font-mono">body.has_method("take_damage")</code> + 调用 ≈ TS 里的 <code class="bg-purple-100 px-1 rounded text-xs font-mono">if ("take_damage" in body)</code> 结构判断；<br/><code class="bg-purple-100 px-1 rounded text-xs font-mono">timer.timeout.connect(fx.queue_free)</code> ≈ TS 的 <code class="bg-purple-100 px-1 rounded text-xs font-mono">setTimeout(() =&gt; fx.remove(), 1000)</code>，但传的是函数引用（一等公民）。</p></aside>
+        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4 mt-4">
+          <p class="text-sm text-emerald-800"><strong>✅ v1.8 实战补充：一个结算函数，三处调用。</strong>
+          装备的冷却缩减只在 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">player.effective_cooldown(base)</code> 里算一次：
+          施法写冷却用它，HUD 冷却环的总量用它，轮盘副标题也用它。
+          如果 HUD 自己写 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">def.cooldown</code>，
+          就会出现「界面说 3 秒、实际 2.7 秒能按」——玩家只会以为冷却条坏了。
+          <strong>这就是把规则收进函数、而不是复制到每个显示处的价值。</strong></p>
+        </aside>
+        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4 mt-4">
+          <p class="text-sm text-emerald-800"><strong>✅ v1.9 实战补充：给随机函数留一个确定性入口。</strong>
+          <code class="bg-emerald-100 px-1 rounded text-xs font-mono">Player.roll_damage(base, roll = -1.0)</code>
+          内部是 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">var r := randf() if roll &lt; 0.0 else roll</code>：
+          游戏里不传参数 → 走真随机；自检传 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">0.0</code> / <code class="bg-emerald-100 px-1 rounded text-xs font-mono">0.99</code>
+          就能分别断言「暴击 ×1.5」「不暴击原伤害」两条分支。
+          默认参数在这里不是省事，而是把<strong>结算规则</strong>和<strong>随机源</strong>拆开 ——
+          规则可以被测试，随机才敢留在游戏里。同一刀的所有目标共享这一次结果，
+          也是因为「掷骰」只发生在这个函数里一次。</p>
+        </aside>
       </section>
 
       <!-- ⚠️ 常见错误 -->

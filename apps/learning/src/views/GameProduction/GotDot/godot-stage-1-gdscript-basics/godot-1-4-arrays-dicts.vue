@@ -73,8 +73,37 @@
       <section id="sec-5" class="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
         <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2"><span
             class="w-8 h-8 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center text-sm">🕹️</span>实战：Blitz 用集合组织关卡与战斗</h2>
-        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的关卡数据、敌人列表、攻击判定"去重"全部靠 Array / Dictionary：</p>
-        <div class="mb-4"><Code language="gdscript" :code="blitzCollectionsCode" title="main.gd / attack_hitbox.gd（精简）" /></div>
+        <p class="text-slate-600 mb-3 leading-relaxed">Blitz 的关卡数据、掉落表、行囊计数全部靠 Array / Dictionary——<strong>整个「加一张图 / 加一件掉落 / 加一格背包」都只是往表里加一行</strong>：</p>
+        <div class="mb-4"><Code language="gdscript" :code="blitzCollectionsCode" title="room_catalog.gd / loot_table.gd / inventory.gd（精简）" /></div>
+        <p class="text-slate-600 mb-3 leading-relaxed">
+          注意 <code class="bg-slate-100 text-blue-700 px-1 rounded text-xs font-mono">TABLE.get(enemy_type, [])</code>：
+          表里没有这类敌人时返回<strong>空数组</strong>而不是崩溃。掉落流程随后遍历空数组，自然落到「什么都不掉」——
+          一个缺省值就把「新增敌人类型还没配掉落」变成了合法状态。
+        </p>
+        <div class="mb-4"><Code language="gdscript" :code="blitzLootDocCode" title="加内容 = 加一行数据" /></div>
+        <aside class="bg-emerald-50 border-l-4 border-emerald-400 rounded-r-xl p-4 mb-4">
+          <p class="text-sm text-emerald-800"><strong>✅ v1.7 + v1.8 实战补充：</strong>装备也没有另起一套系统 ——
+          武器就是 <code class="bg-emerald-100 px-1 rounded text-xs font-mono">ItemDB.ITEMS</code> 里多三个字段的一行
+          （<code class="bg-emerald-100 px-1 rounded text-xs font-mono">equip_slot</code> / <code class="bg-emerald-100 px-1 rounded text-xs font-mono">quality</code> / <code class="bg-emerald-100 px-1 rounded text-xs font-mono">attack</code>）。
+          随机词条则验证了<strong>数据结构的选择会反过来约束玩法</strong>：
+          <code class="bg-emerald-100 px-1 rounded text-xs font-mono">id → 数量</code> 装不下「同名但词条不同」，
+          所以 v1.8 把它拆成「可堆叠表 + <code class="bg-emerald-100 px-1 rounded text-xs font-mono">Array[ItemInstance]</code>」——
+          药水继续合并，装备各占一格。这就是 Dictionary 与 Array 分工的最直接例子。<br/>
+          <strong>v1.9 再加一层：</strong>词条池本身也是「名字表 + 区间表」，
+          加一种词条（暴击 / 击杀回血）只需在两张表各加一行；
+          而自检的区间断言必须<strong>从表里读</strong>，写死「只认 attack/cdr」会在池子扩容当晚随机变红。</p>
+        </aside>
+        <aside class="bg-blue-50 border-l-4 border-blue-400 rounded-r-xl p-4 mb-4">
+          <p class="text-sm text-blue-800"><strong>💡 v1.10 补充：Dictionary 还可以当「集合」用。</strong>
+          舆图只画走过的房间，<code class="bg-blue-100 px-1 rounded text-xs font-mono">RoomManager._discovered</code>
+          就是一张 <code class="bg-blue-100 px-1 rounded text-xs font-mono">房间 id → true</code> 的字典：
+          进入房间时写一行，查询是 O(1)，重复进入也不会累计。<strong>值并不重要，键就是集合本身</strong>——
+          这正好对应前端 <code class="bg-blue-100 px-1 rounded text-xs font-mono">Set</code> 的
+          <code class="bg-blue-100 px-1 rounded text-xs font-mono">add()</code> / <code class="bg-blue-100 px-1 rounded text-xs font-mono">has()</code>。
+          舆图的位置不另存一份，而是回到 <code class="bg-blue-100 px-1 rounded text-xs font-mono">RoomCatalog</code>
+          查 <code class="bg-blue-100 px-1 rounded text-xs font-mono">map_pos</code>：<strong>集合只回答「去过没」，表只回答「画在哪」</strong>。</p>
+        </aside>
+        <div class="mb-4"><Code language="gdscript" :code="blitzMapDocCode" title="room_manager.gd / room_catalog.gd — 已探索集合与舆图坐标" /></div>
         <aside class="bg-purple-50 border-l-4 border-purple-400 rounded-r-xl p-4 mb-4">
           <p class="text-sm text-purple-800"><strong>🔗 前端类比：</strong><code class="bg-purple-100 px-1 rounded text-xs font-mono">Array[Dictionary]</code> ≈ TS 的 <code class="bg-purple-100 px-1 rounded text-xs font-mono">{"{"}pos: Vector2, size: Vector2{"}"}[]</code>（数组里放对象字面量）；<br/><code class="bg-purple-100 px-1 rounded text-xs font-mono">if body in _has_hit</code> ≈ TS 的 <code class="bg-purple-100 px-1 rounded text-xs font-mono">hitSet.has(body)</code>——用数组模拟"已处理集合"，防止同一帧重复命中。</p>
         </aside>
@@ -302,33 +331,125 @@ const packedCode = `# Packed 数组——内存紧凑，固定元素类型
 var bytes: PackedByteArray = [0x48, 0x65]          # 字节数组
 var vecs: PackedVector2Array = [Vector2(0,0)]        # 向量数组
 # 比普通 Array 省 2-4x 内存，但元素类型不可变`
-const blitzCollectionsCode = `# 1) Array[Dictionary]：一个字典描述一个浮动平台（main.gd）
-var platforms: Array[Dictionary] = [
-    { pos = Vector2(350, 510), size = Vector2(170, 16) },
-    { pos = Vector2(620, 420), size = Vector2(150, 16) },
-    { pos = Vector2(900, 480), size = Vector2(160, 16) },
-]
-for p: Dictionary in platforms:
-    _create_wall(p.pos, p.size, Color(0.35, 0.25, 0.15))  # 字典点号访问
+const blitzCollectionsCode = `# 1) 一张图 = 一个字典；整个图录 = 一个 Dictionary（world/room_catalog.gd）
+const ROOMS: Dictionary = {
+    &"trail": {
+        name = "山道",
+        size = Vector2i(26, 12),
+        enemies = [
+            { type = BlitzEnemy.Type.PATROL, cell = Vector2i(8, 4) },
+        ],
+        chests = [
+            { cell = Vector2i(13, 8), items = [&"herb", &"ore"] },
+        ],
+        exits = [
+            { cell = Vector2i(25, 6), to = &"cave" },
+        ],
+    },
+    # &"cave": { ... }, &"altar": { ... }
+}
 
-# 2) Array[Vector2]：敌人出生点列表
-var positions: Array[Vector2] = [
-    Vector2(450, GROUND_Y - 20),
-    Vector2(750, GROUND_Y - 20),
-]
-for pos: Vector2 in positions:
-    _create_enemy(pos, 0)
+# 2) 掉落表 = Dictionary 当键索引 + Array[Dictionary] 当条目（game/loot_table.gd）
+const TABLE: Dictionary = {
+    BlitzEnemy.Type.PATROL: [
+        { id = &"ore",  chance = 0.35 },
+        { id = &"herb", chance = 0.30 },
+    ],
+}
 
-# 3) Array[Area2D]：对象数组保存引用（供统计/调试）
-var _parry_objects: Array[Area2D] = []
-_parry_objects.append(obj)          # 追加引用
+func roll_with(enemy_type: int) -> StringName:
+    var entries: Array = TABLE.get(enemy_type, [])  # 缺表 → 空数组，而不是崩溃
+    for e: Dictionary in entries:
+        print(e.id, e.chance)                       # 点号访问字典值
+    return &""
 
-# 4) 数组当"已命中集合"——in 运算符判断包含（attack_hitbox.gd）
-var _has_hit: Array[Node2D] = []
-func _on_body_entered(body: Node2D) -> void:
-    if body in _has_hit:            # in = "是否包含该元素"
-        return
-    _has_hit.append(body)`
+# 3) 行囊 = Dictionary 当计数器（game/inventory.gd）
+var _counts: Dictionary = {}                        # StringName → int
+_counts[&"herb"] = int(_counts.get(&"herb", 0)) + 1
+print(_counts.get(&"herb", 0))                       # 输出: 1`
+
+const blitzLootDocCode = `## 加入一件新掉落：只加一行，不改任何代码
+const TABLE: Dictionary = {
+    BlitzEnemy.Type.PATROL: [
+        { id = &"ore",  chance = 0.35 },
+        { id = &"herb", chance = 0.30 },
+        # 👇 新增
+        { id = &"scroll", chance = 0.05 },
+    ],
+}
+
+## 加一张新小图：也是加一个字典
+const ROOMS: Dictionary = {
+    # ... 原有 trail / cave / altar
+    &"cliff": {
+        name = "断崖",
+        size = Vector2i(18, 9),
+        enemies = [], chests = [], exits = [],
+    },
+}
+
+## 加一件装备 (v1.7): 还是同一张表, 只是多三个字段
+##   equip_slot 非空 = 可装备; quality 决定名字颜色; attack 是固定属性
+&"iron_sword": {
+    name = "铁剑",
+    desc = "制式铁剑，比柴刀趁手。",
+    equip_slot = &"weapon",
+    quality = &"white",
+    attack = 3,
+},
+## 储物袋 / 宝箱 / 掉落 / 颜色全部复用既有管线 —— 不需要第二个物品系统。
+
+## v1.8: 随机词条要求「每件装备一个实例」—— 名字一样, 词条可以不一样
+var inst := ItemInstance.new(&"fine_blade", [{ kind = &"attack", value = 3.0 }])
+print(inst.display_name())   # 输出: 精铁剑
+print(inst.total_attack())   # 输出: 8  (基础 5 + 词条 3)
+print(inst.uid)              # 输出: 1  (运行时自增, 不跨会话)
+
+## 行囊因此分成两条存储:
+##   药水/材料 → _counts: id → 数量      (两株灵芝合成 ×2)
+##   装备     → _instances: Array[ItemInstance]  (两把同名剑各占一格)
+## ⚠️ 换装回包必须 add_instance(旧实例), 不能 add(旧id) —— 后者会重掷词条。
+
+## v1.9: 词条池也是「表 + 字符串键」, 加一种词条 = 两张表各加一行
+const AFFIX_ROLLS := {
+    &"crit":      { &"green": Vector2(0.08, 0.12), &"blue": Vector2(0.12, 0.18) },
+    &"kill_heal": { &"green": Vector2(1, 2),       &"blue": Vector2(2, 3) },
+}
+## ⚠️ 自检断言也要从表里读区间: 写死「只认 attack/cdr」的话,
+##    池子扩容的当晚这条断言就会随机变红 —— 数据驱动, 断言也数据驱动。`
+const blitzMapDocCode = `# === v1.10 舆图: 用 Dictionary 当「已探索集合」 ===
+# room_manager.gd
+var _discovered: Dictionary = {}          # 房间 id → true
+
+func enter_room(id: StringName, spawn: Vector2i) -> void:
+    ...
+    _discovered[id] = true                # 来过就记一笔 (重复进入无害)
+
+func discovered_rooms() -> Array[StringName]:
+    var out: Array[StringName] = []
+    for id: StringName in _discovered.keys():
+        if bool(_discovered[id]):         # 值可能是 false —— 显式判一下
+            out.append(id)
+    # 稳定排序: 先按舆图行, 再按列 —— 同一个集合, 每次画出来顺序一致
+    out.sort_custom(func(a: StringName, b: StringName) -> bool:
+        var pa: Vector2i = RoomCatalog.map_pos_of(a)
+        var pb: Vector2i = RoomCatalog.map_pos_of(b)
+        if pa.y != pb.y:
+            return pa.y < pb.y
+        return pa.x < pb.x
+    )
+    return out
+
+# === 表里的位置也只是一条数据 (room_catalog.gd) ===
+&"trail": {
+    display = "山道",
+    map_pos = Vector2i(0, 1),             # 舆图格子坐标, 不是世界坐标
+    cells = Vector2i(40, 18),
+    ...
+}
+## ⚠️ map_pos 缺失时 map_pos_of() 退回 Vector2i.ZERO —— 舆图会把这张图
+##    画在左上角, 一眼就能看出「这张图忘了写 map_pos」。
+## ⚠️ 自检要断言「每张图都有 map_pos 且不重复」, 否则两张图会叠在一起。`
 const arrayPitfallsCode = `# ⚠️ 错误 1：字典键不存在时直接下标访问会崩溃
 var d: Dictionary = { "hp": 100 }
 # print(d["mp"])             # ❌ KeyError！脚本直接报错
