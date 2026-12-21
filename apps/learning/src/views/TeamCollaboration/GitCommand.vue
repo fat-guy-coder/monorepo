@@ -4,7 +4,7 @@
   </div>
 </template>
 <script lang="ts" setup>
-import GitCommand from '@/assets/image/git/git.jpg'
+import GitCommand from '@/assets/image/git/git.png'
 </script>
 <style scoped>
 .git-command {
